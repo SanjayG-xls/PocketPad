@@ -8,7 +8,7 @@ A customizable gamepad for PC and Android games, with a virtual touchpad and key
 
 **Made by [Sanjay](https://github.com/SanjayG-xls).**
 
-[![Windows desktop](https://img.shields.io/badge/Windows-Desktop_2.3-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
+[![Windows desktop](https://img.shields.io/badge/Windows-Desktop_2.3.1-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
 [![Android companion](https://img.shields.io/badge/Android-Companion_1.4-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
 [![Local play](https://img.shields.io/badge/Play-Over_your_local_network-8dc9b7?style=flat-square&labelColor=16181f)](#connect-your-way)
 

@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import io
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from aiohttp.test_utils import TestClient, TestServer
@@ -36,6 +38,16 @@ class HostChecks(unittest.IsolatedAsyncioTestCase):
         ws = await self.client.ws_connect('/ws?role=controller&token='+self.host.token)
         await until(ws, 'status')
         return ws
+
+    async def test_update_feed_cache_refresh_and_failure(self):
+        release={'schema':1,'desktop':{'version':'2.4.0','url':'https://github.com/SanjayG-xls/PocketPad/releases/download/v2.4.0/PocketPad-Setup.exe'}}
+        with patch('host.urllib.request.urlopen',side_effect=lambda *args,**kwargs:io.BytesIO(json.dumps(release).encode())) as download:
+            response=await self.client.get('/api/update');self.assertEqual(response.status,200);self.assertEqual((await response.json())['desktop']['version'],'2.4.0')
+            await self.client.get('/api/update');self.assertEqual(download.call_count,1)
+            await self.client.get('/api/update?refresh=1');self.assertEqual(download.call_count,2)
+        with patch('host.urllib.request.urlopen',side_effect=OSError('Offline')):
+            response=await self.client.get('/api/update?refresh=1');self.assertEqual(response.status,503)
+        self.assertEqual(self.host.state,neutral())
 
     async def test_pairing_qr_and_token(self):
         info = await (await self.client.get('/api/info')).json()

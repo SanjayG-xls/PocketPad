@@ -25,18 +25,19 @@ namespace PocketPad {
             if(checkingUpdate||smoke||(!manual&&(!experience.checkUpdates||DateTime.UtcNow.Ticks-experience.updateChecked<TimeSpan.FromHours(6).Ticks)))return;
             checkingUpdate=true;if(manual)N<TextBlock>("UpdateStatus").Text="Checking GitHub for updates...";
             try{
-                using(var client=new HttpClient()){
-                    client.Timeout=TimeSpan.FromSeconds(9);client.DefaultRequestHeaders.UserAgent.ParseAdd("PocketPad-Desktop-Updater/2.3");
-                    ReleaseManifest release=Json.Read<ReleaseManifest>(await client.GetStringAsync("https://github.com/SanjayG-xls/PocketPad/releases/latest/download/update.json"));
+                // The bundled engine handles HTTPS with its modern TLS stack.
+                using(var client=new HttpClient(new HttpClientHandler{UseProxy=false})){
+                    client.Timeout=TimeSpan.FromSeconds(18);
+                    ReleaseManifest release=Json.Read<ReleaseManifest>(await client.GetStringAsync(engine.BaseUrl+"/api/update"+(manual?"?refresh=1":"")));
                     Version version;if(release==null||release.schema!=1||release.desktop==null||!Version.TryParse(release.desktop.version,out version)||!release.desktop.url.StartsWith("https://github.com/SanjayG-xls/PocketPad/releases/",StringComparison.Ordinal))throw new Exception("Invalid update information.");
                     if(closing)return;experience.updateChecked=DateTime.UtcNow.Ticks;Preferences();
                     if(version>Assembly.GetExecutingAssembly().GetName().Version){
                         availableUpdate=release.desktop.url;N<TextBlock>("UpdateStatus").Text="PocketPad "+version+" is available. "+release.summary;
-                        N<Button>("DownloadUpdate").Visibility=Visibility.Visible;N<Button>("UpdateShortcut").Visibility=Visibility.Visible;
+                        N<Button>("DownloadUpdate").Content="Download update";N<Button>("DownloadUpdate").Visibility=Visibility.Visible;N<Button>("UpdateShortcut").Visibility=Visibility.Visible;
                         if(manual)Toast("A new version is available. Choose Download update.");
                     }else N<TextBlock>("UpdateStatus").Text="PocketPad is up to date · Desktop "+version+".";
                 }
-            }catch{if(manual)N<TextBlock>("UpdateStatus").Text="Could not check for updates. Check your internet connection or view GitHub Releases.";}
+            }catch{if(manual){availableUpdate="";N<TextBlock>("UpdateStatus").Text="Could not check for updates. Check your internet connection or view GitHub Releases.";N<Button>("DownloadUpdate").Content="View releases";N<Button>("DownloadUpdate").Visibility=Visibility.Visible;}}
             finally{checkingUpdate=false;}
         }
     }

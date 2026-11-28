@@ -1,5 +1,11 @@
 # Release notes
 
+## v2.3.1 - Windows update-check compatibility
+
+- Route Windows update checks through the bundled engine to avoid legacy .NET TLS defaults.
+- Keep the native UI responsive, cache successful checks, and offer a GitHub Releases fallback on network failure.
+- Includes the Android 1.4 two-phone controller and update features from 2.3.0.
+
 ## v2.3.0 — Two Android phones · Desktop 2.3 + Android 1.4
 
 - Android-to-Android Bluetooth HID gamepad mode, with Controller and Game display roles and no PC requirement.

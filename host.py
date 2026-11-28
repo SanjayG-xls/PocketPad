@@ -16,6 +16,7 @@ import sys
 import time
 import webbrowser
 import zlib
+import urllib.request
 
 from aiohttp import web, WSMsgType
 import qrcode
@@ -285,6 +286,8 @@ class Host:
         except (OSError, ValueError, TypeError, KeyError):
             self.custom, self.active = [None, None], 0
         self.task = None
+        self.update_cache = None
+        self.update_checked = 0
         self.pad.set_output(self.layout(self.active).get('output', 'xbox'))
 
     def layout(self, slot):
@@ -400,6 +403,27 @@ class Host:
             raise web.GracefulExit()
         asyncio.get_running_loop().call_later(.15, stop)
         return web.json_response({'stopping': True})
+
+    async def latest_update(self, request):
+        self.require_desktop(request)
+        if self.update_cache and request.query.get('refresh') != '1' and time.monotonic()-self.update_checked < 21600:
+            return web.json_response(self.update_cache)
+        def download():
+            url = 'https://github.com/SanjayG-xls/PocketPad/releases/latest/download/update.json'
+            with urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'PocketPad-Updater'}), timeout=12) as response:
+                data = response.read(65537)
+            if len(data) > 65536:
+                raise ValueError('Invalid update information')
+            release = json.loads(data)
+            if not isinstance(release, dict) or release.get('schema') != 1 or not isinstance(release.get('desktop'), dict):
+                raise ValueError('Invalid update information')
+            return release
+        try:
+            self.update_cache = await asyncio.to_thread(download)
+            self.update_checked = time.monotonic()
+            return web.json_response(self.update_cache)
+        except (OSError, ValueError, TypeError):
+            return web.json_response({'error': 'Could not reach GitHub Releases. Check your internet connection.'}, status=503)
 
     async def websocket(self, request):
         role = request.query.get('role', 'monitor')
@@ -517,6 +541,7 @@ class Host:
         app.router.add_get('/api/qr.png', self.qr_png)
         app.router.add_post('/api/desktop/action', self.desktop_action)
         app.router.add_post('/api/desktop/stop', self.desktop_stop)
+        app.router.add_get('/api/update', self.latest_update)
         async def client_release(request):
             release = json.loads((ROOT / 'update.json').read_text(encoding='utf-8'))
             return web.json_response(release['android'], headers={'Cache-Control': 'no-store'})
