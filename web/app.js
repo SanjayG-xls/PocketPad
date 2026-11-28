@@ -7,6 +7,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&
 const isPlayer = location.pathname === '/play';
 const nativeBridge=window.PocketPadNative;
 const demoMode=Boolean(nativeBridge)&&new URLSearchParams(location.search).get('demo')==='1';
+const androidMode=Boolean(nativeBridge)&&new URLSearchParams(location.search).get('android')==='1';
 const buttonNames = ['A','B','X','Y','LB','RB','BACK','START','L3','R3','GUIDE','UP','DOWN','LEFT','RIGHT','TOUCH_CLICK'];
 const axisNames = ['lx','ly','rx','ry','lt','rt'];
 const neutral = () => ({buttons:[],lx:0,ly:0,rx:0,ry:0,lt:0,rt:0,touches:[],touchClick:false,mouse:{dx:0,dy:0}});
@@ -39,7 +40,7 @@ let desktopMode=new URLSearchParams(location.search).get('input')==='desktop',re
 try{phoneScale=clamp(Number(localStorage.getItem('pocketpad-phone-scale'))||1,.65,1.5);}catch{}
 
 function icon(mapping,theme='xbox'){
-  const svg=body=>`<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  const svg=body=>`<svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
   if(theme==='ps5'&&['A','B','X','Y'].includes(mapping))return svg({A:'<path d="m9 9 22 22M31 9 9 31"/>',B:'<circle cx="20" cy="20" r="14"/>',X:'<rect x="7" y="7" width="26" height="26"/>',Y:'<path d="M20 5 36 33H4Z"/>'}[mapping]);
   if(['A','B','X','Y'].includes(mapping))return `<svg viewBox="0 0 40 40" aria-hidden="true"><text x="20" y="30" fill="currentColor" text-anchor="middle" font-family="Arial,sans-serif" font-weight="500" font-size="30">${mapping}</text></svg>`;
   if(mapping==='BACK')return theme==='ps5'?svg('<path d="M20 9v21M12 13v13M28 13v13M17 4h6"/>'):svg('<rect x="6" y="7" width="20" height="20" rx="1"/><path d="M14 27v6h20V13h-8"/>');
@@ -59,10 +60,11 @@ function toast(message) {
   clearTimeout(toastTimer); toastTimer=setTimeout(()=>$('toast').classList.remove('show'),3200);
 }
 function send(data) {
-  if(demoMode){
+  if(demoMode||androidMode){
+    if(androidMode&&data.type==='claim'&&!nativeBridge.bluetoothConnected()){showPlayerOverlay('Connect the game phone in Android-to-Android setup first.');return false;}
     if(data.type==='claim'){claimed=playing=true;$('playerOverlay').hidden=true;clearInputs();updatePlayerStatus();}
-    if(data.type==='release'){claimed=playing=false;clearInputs();showPlayerOverlay('Controller preview paused.');}
-    if(data.type==='activate'){active=data.slot;draft=clone(presets[active]);clearInputs();renderPlayer();renderPlayerPresets();}
+    if(data.type==='release'){claimed=playing=false;clearInputs();showPlayerOverlay(androidMode?'Bluetooth controller paused.':'Controller preview paused.');}
+    if(data.type==='activate'){active=data.slot;draft=clone(presets[active]);clearInputs();renderPlayer();renderPlayerPresets();if(androidMode)nativeBridge.rememberLayouts?.(JSON.stringify({presets,active}));}
     return true;
   }
   if (socket?.readyState===WebSocket.OPEN) {socket.send(JSON.stringify(data)); return true;}
@@ -107,6 +109,7 @@ function updateHostStatus(){
   updatePlayerStatus();
 }
 function updatePlayerStatus(){
+  if(androidMode){$('playerStatus').textContent=serverOnline?(playing?'Android gamepad':'Bluetooth ready · paused'):'Bluetooth disconnected';return;}
   $('playerStatus').textContent=demoMode?'Preview · no PC input':!serverOnline?'Reconnecting…':!claimed?'Connected to PC':`${info?.driver?(info.output==='ds4'?'PlayStation':'Xbox'):info?.mock?'Test mode':'Driver needed'}${latency===null?'':` · ${latency} ms`}`;
   remoteControls?.status(demoMode?'Preview · no PC input':!serverOnline?'Reconnecting…':!claimed?'Connected · paused':`Mouse & keyboard${latency===null?'':` · ${latency} ms`}`);
 }
@@ -126,6 +129,7 @@ function updateStatus(status){
   updatePlayerStatus();
 }
 function onConfig(config){
+  if(nativeBridge?.rememberLayouts&&!demoMode)nativeBridge.rememberLayouts(JSON.stringify({presets:config.presets,active:config.active}));
   const first=!draft;
   presets=config.presets; active=config.active;
   if(isPlayer){
@@ -406,6 +410,7 @@ function mergedInput(){
 }
 function transmit(){
   lastState=mergedInput();
+  if(androidMode&&claimed)nativeBridge.sendAndroidInput(JSON.stringify(lastState));
   if(claimed&&socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:'input',state:lastState}));pointerDelta={dx:0,dy:0};}
   $('playerSurface').querySelectorAll('.touchpad').forEach(el=>el.classList.toggle('clicked',lastState.touchClick));
 }
@@ -513,6 +518,7 @@ function renderPlayerPresets(){
   $('playerPresetMenu').replaceChildren();presets.forEach((p,i)=>{if(!p)return;const b=document.createElement('button');b.textContent=p.name;b.className=i===active?'active':'';b.onclick=()=>{clearInputs();send({type:'activate',slot:i});$('playerPresetMenu').hidden=true;};$('playerPresetMenu').append(b);});
 }
 function setDesktopMode(enabled){
+  if(androidMode&&enabled)return;
   if(enabled&&info&&!demoMode&&!info.desktopInput){toast('Restart the updated PC app to enable Virtual mouse & keyboard.');return;}
   clearInputs();desktopMode=enabled;
   if(claimed)send({type:'input_mode',mode:enabled?'desktop':'gamepad'});
@@ -538,7 +544,7 @@ function setupPlayer(){
     toast(drivingMode?'Driving: L = gas, brake and steer. R = look. Tap Driving when you leave the vehicle.':'On foot: L = move. R = look. Tap On foot when you enter a vehicle.');
   };
   $('startPlaying').onclick=()=>{
-    if(!serverOnline){toast('Waiting for the PC host. If it restarted, scan the new QR code.');return;}
+    if(!serverOnline){toast(androidMode?'Reconnect the game phone in Android-to-Android setup.':'Waiting for the PC host. If it restarted, scan the new QR code.');return;}
     resumeWanted=false;clearInputs();send({type:'claim'});enterFullscreen();
   };
   $('exitPlayer').onclick=()=>{
@@ -615,12 +621,24 @@ function setupPlayer(){
 }
 async function boot(){
   if(isPlayer)setupPlayer();else setupEditor();
+  if(androidMode){
+    try{
+      const factory=await(await fetch('/assets/presets.json')).json();let saved;try{saved=JSON.parse(nativeBridge.getAndroidLayouts());}catch{}
+      const layouts=Array.isArray(saved?.presets)&&saved.presets.length===4?saved.presets:[...factory,null,null];
+      const slot=Number.isInteger(saved?.active)&&layouts[saved.active]?saved.active:0;
+      info={version:'2.3',mock:false,driver:true,connected:false,output:'xbox',input:neutral()};
+      onConfig({presets:layouts,active:slot});$('playerRemoteButton').hidden=true;
+      const bluetooth=e=>{serverOnline=!!e.detail.connected;if(!serverOnline){clearInputs();claimed=playing=false;showPlayerOverlay(e.detail.message||'Reconnect the game phone over Bluetooth.');}else if(!playing)showPlayerOverlay('The game phone is connected. Tap Start controller, then open your Android game on the other phone.');connectionState(serverOnline?'ready':'reconnecting');updatePlayerStatus();};
+      window.addEventListener('pocketpad-bluetooth',bluetooth);bluetooth({detail:JSON.parse(nativeBridge.bluetoothStatus())});
+    }catch{showPlayerOverlay('Could not load Android controller mode. Return home and enable Bluetooth controller again.');}
+    return;
+  }
   if(demoMode){
-    try{presets=await(await fetch('/assets/presets.json')).json();presets=[...presets,null,null];active=1;info={version:'2.2',mock:true,driver:false,connected:false,output:'ds4',input:neutral()};serverOnline=true;onConfig({presets,active});updateStatus(info);connectionState('preview');showPlayerOverlay('Offline preview. Explore both controller layouts without connecting to a PC.');}
+    try{presets=await(await fetch('/assets/presets.json')).json();presets=[...presets,null,null];active=1;info={version:'2.3',mock:true,driver:false,connected:false,output:'ds4',input:neutral()};serverOnline=true;onConfig({presets,active});updateStatus(info);connectionState('preview');showPlayerOverlay('Offline preview. Explore both controller layouts without connecting to a PC.');}
     catch{showPlayerOverlay('Preview assets could not load. Return to the app home screen.');}
     return;
   }
-  try{const response=await fetch('/api/info');if(!response.ok)throw Error();info=await response.json();if(!['1.1','2.0','2.1','2.2'].includes(info.version))toast('Restart PocketPad to load the new presets and touchpad support.');if(isPlayer&&desktopMode&&!info.desktopInput){setDesktopMode(false);toast('Update and restart the PC app to use Virtual mouse & keyboard.');}if(!isPlayer)setupPairing();updateStatus(info);connect();}
+  try{const response=await fetch('/api/info');if(!response.ok)throw Error();info=await response.json();if(!['1.1','2.0','2.1','2.2','2.3'].includes(info.version))toast('Restart PocketPad to load the new presets and touchpad support.');if(isPlayer&&desktopMode&&!info.desktopInput){setDesktopMode(false);toast('Update and restart the PC app to use Virtual mouse & keyboard.');}if(!isPlayer)setupPairing();updateStatus(info);connect();}
   catch{if(isPlayer)showPlayerOverlay('Could not reach the PC host. Open the current QR code again.');else toast('Could not reach the local host. Refresh after starting PocketPad.');}
   setInterval(()=>{if(socket?.readyState===WebSocket.OPEN){pingTime=performance.now();socket.send(JSON.stringify({type:'ping',time:pingTime}));}},1500);
 }

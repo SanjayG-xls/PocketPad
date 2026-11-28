@@ -1,5 +1,18 @@
 # Release notes
 
+## v2.3.0 — Two Android phones · Desktop 2.3 + Android 1.4
+
+- Android-to-Android Bluetooth HID gamepad mode, with Controller and Game display roles and no PC requirement.
+- Native OS input tester and app launcher on the game phone, manufacturer-support checks and Nearby devices permission flow.
+- Existing HUDs, gyro, sizing and cached PC custom layouts in standalone Android controller mode.
+- Standard buttons, D-pad, 16-bit sticks and analog triggers, neutral release, connection status and native stale-input watchdog.
+- Automatic/manual update checks on Android and Windows, and an update-available shortcut on the desktop.
+- Older Android APKs receive a migration notice when connecting to the updated PC. Previous versions require a one-time manual update.
+- Public `update.json` release manifest, retained APK signing identity and preservation of user preferences/layouts.
+- HID packet/descriptor and standalone transport checks added. Physical two-phone Bluetooth pairing and real Android gameplay remain manual validation.
+
+[Setup, compatibility and update guide](docs/ANDROID_TO_ANDROID.md).
+
 ## v2.2.0 — Virtual Touchpad & Keyboard · Desktop 2.2 + Android 1.3
 
 - Black fullscreen phone touchpad with a mobile keyboard button and portrait/landscape support.

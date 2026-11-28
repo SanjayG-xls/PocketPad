@@ -58,3 +58,7 @@ The native application uses the .NET Framework 4.8 WPF libraries included on sup
 The isolated check installs in `installer/build/install-smoke/PocketPad`, verifies Windows shortcuts and a separate test uninstall registry entry, launches the installed native app, exercises layout saving and native QR rendering, applies an update, and uninstalls. It verifies that personal data survives and the original workspace slots are unchanged. Native screenshots are saved under the test folder's `qa` directory. These checks do not test a physical phone or a running game session.
 
 The installable EXE is the recommended handoff. The portable ZIP also contains the native application and its UI assets; extract the complete folder before running it.
+
+## App updates (Desktop 2.3)
+
+Preferences now includes App updates, a manual check button, and an automatic-check switch enabled by default. A newer GitHub release reveals an Update available sidebar shortcut. Downloads open in your browser; close PocketPad and run the setup to update while retaining layouts. Previous desktop versions need a one-time manual update to acquire the checker. The new Android-to-Android feature runs entirely on the two phones; see [the two-phone guide](../docs/ANDROID_TO_ANDROID.md).

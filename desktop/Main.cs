@@ -25,8 +25,8 @@ using Microsoft.Win32;
 [assembly:AssemblyCompany("Sanjay")]
 [assembly:AssemblyCopyright("Copyright (c) 2026 Sanjay")]
 [assembly:AssemblyProduct("PocketPad")]
-[assembly:AssemblyVersion("2.2.0.0")]
-[assembly:AssemblyFileVersion("2.2.0.0")]
+[assembly:AssemblyVersion("2.3.0.0")]
+[assembly:AssemblyFileVersion("2.3.0.0")]
 
 namespace PocketPad {
     public static class Program {
@@ -103,7 +103,7 @@ namespace PocketPad {
             poll.Interval=TimeSpan.FromMilliseconds(300);poll.Tick+=async(s,e)=>{if(busy||closing)return;await Refresh();};
             toastTimer.Interval=TimeSpan.FromSeconds(3.5);toastTimer.Tick+=(s,e)=>{toastTimer.Stop();N<Border>("Toast").Visibility=Visibility.Collapsed;};
             Window.Loaded+=async(s,e)=>await Start();Window.Closing+=OnClosing;
-            LoadPreferences();InitializeExperience();BuildLibrary();BuildMonitor();Navigate("studio");
+            LoadPreferences();InitializeExperience();InitializeUpdates();BuildLibrary();BuildMonitor();Navigate("studio");
             if(smoke){Window.ShowInTaskbar=false;Window.ShowActivated=false;Window.Left=-19000;Window.Top=-19000;}
         }
         private T N<T>(string name) where T:class{return Window.FindName(name) as T;}
@@ -114,7 +114,7 @@ namespace PocketPad {
             if(Animate){var scale=N<Image>("LaunchLogo").RenderTransform as ScaleTransform;scale.BeginAnimation(ScaleTransform.ScaleXProperty,new DoubleAnimation(.8,1,TimeSpan.FromMilliseconds(700)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});scale.BeginAnimation(ScaleTransform.ScaleYProperty,new DoubleAnimation(.8,1,TimeSpan.FromMilliseconds(700)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});N<ProgressBar>("LaunchProgress").BeginAnimation(ProgressBar.ValueProperty,new DoubleAnimation(0,88,TimeSpan.FromMilliseconds(1000)));}
             try{
                 info=await engine.Start(preferredPort,mock);Adopt(info,true);
-                if(!smoke){await Task.Delay(Animate?350:0);var overlay=N<Border>("LaunchOverlay");if(Animate){overlay.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(480)));await Task.Delay(490);}overlay.Visibility=Visibility.Collapsed;Reveal(N<Grid>("StudioPage"));poll.Start();if(!experience.tourComplete)StartGuide();}
+                if(!smoke){await Task.Delay(Animate?350:0);var overlay=N<Border>("LaunchOverlay");if(Animate){overlay.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(480)));await Task.Delay(490);}overlay.Visibility=Visibility.Collapsed;Reveal(N<Grid>("StudioPage"));poll.Start();if(!experience.tourComplete)StartGuide();await CheckUpdates(false);}
                 else{N<Border>("LaunchOverlay").Visibility=Visibility.Collapsed;await Smoke();}
             }catch(Exception e){N<TextBlock>("LaunchStatus").Text=e.Message;N<TextBlock>("LaunchStatus").TextWrapping=TextWrapping.Wrap;N<TextBlock>("LaunchStatus").MaxWidth=450;ExitCode=1;if(smoke){Directory.CreateDirectory(output);File.WriteAllText(Path.Combine(output,"error.txt"),e.ToString());}}
             if(smoke&&!closed&&ExitCode!=0)await Exit();

@@ -64,3 +64,9 @@ Browser checks require installed Microsoft Edge. `check_device.py` and `check_ds
 - `tools/`: release orchestration, portable packaging and input checks.
 
 Public builds do not embed `data/presets.json`. Installed layouts and preferences live in the user's Windows profile and are preserved across updates.
+
+## Android-to-Android and updates
+
+`runtime/python.exe android/check_gamepad.py` compiles and runs the production HID encoder against an independent report decoder. `runtime/python.exe tools/check_android_pair.py` checks the standalone HUD/native transport, input release, reconnection and old-APK update notice with an isolated host and mocked Bluetooth bridge. Physical Bluetooth HID service/pairing must still be tested on Android devices. No new runtime dependencies are needed.
+
+Release `update.json` with every future release, update its Android versionCode/version and desktop version alongside the application versions, and preserve the private Android signing key. The build includes the manifest and produces SHA-256 checksums. Older native builds cannot check for updates until manually upgraded once.

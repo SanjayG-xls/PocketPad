@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "release": "v2.3.0",
+  "summary": "Android-to-Android Bluetooth gamepad mode, game-phone input tester, and update notifications for Windows and Android.",
+  "releaseUrl": "https://github.com/SanjayG-xls/PocketPad/releases/tag/v2.3.0",
+  "desktop": {
+    "version": "2.3.0",
+    "url": "https://github.com/SanjayG-xls/PocketPad/releases/download/v2.3.0/PocketPad-Setup.exe"
+  },
+  "android": {
+    "version": "1.4",
+    "versionCode": 5,
+    "url": "https://github.com/SanjayG-xls/PocketPad/releases/download/v2.3.0/PocketPad-Android.apk"
+  }
+}

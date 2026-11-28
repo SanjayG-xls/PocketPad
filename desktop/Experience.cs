@@ -15,7 +15,8 @@ using Microsoft.Win32;
 namespace PocketPad {
     public sealed class DesktopPreferences {
         public bool animations{get;set;} public bool live{get;set;} public string appearance{get;set;} public bool tourComplete{get;set;}
-        public DesktopPreferences(){animations=true;live=true;appearance="matte";}
+        public bool checkUpdates{get;set;} public long updateChecked{get;set;}
+        public DesktopPreferences(){animations=true;live=true;appearance="matte";checkUpdates=true;}
     }
     public sealed partial class Shell {
         private DesktopPreferences experience=new DesktopPreferences();
@@ -94,7 +95,7 @@ namespace PocketPad {
         }
         private async Task MobileQr(){
             if(info==null||N<ComboBox>("MobileNetwork").SelectedItem==null)return;
-            try{string host=N<ComboBox>("MobileNetwork").SelectedItem.ToString();N<TextBox>("MobileDownloadUrl").Text="http://"+host+":"+engine.Port+"/android";byte[] bytes=await engine.Image("/api/qr.png?host="+Uri.EscapeDataString(host)+"&target=android");var bitmap=new System.Windows.Media.Imaging.BitmapImage();using(var stream=new MemoryStream(bytes)){bitmap.BeginInit();bitmap.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();}N<Image>("MobileQr").Source=bitmap;long size=new FileInfo(System.IO.Path.Combine(root,"PocketPad-Android.apk")).Length;N<TextBlock>("MobileVersion").Text="ANDROID 1.3  ·  "+(size/1024.0/1024).ToString("0.0")+" MB APK";}
+            try{string host=N<ComboBox>("MobileNetwork").SelectedItem.ToString();N<TextBox>("MobileDownloadUrl").Text="http://"+host+":"+engine.Port+"/android";byte[] bytes=await engine.Image("/api/qr.png?host="+Uri.EscapeDataString(host)+"&target=android");var bitmap=new System.Windows.Media.Imaging.BitmapImage();using(var stream=new MemoryStream(bytes)){bitmap.BeginInit();bitmap.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;bitmap.StreamSource=stream;bitmap.EndInit();bitmap.Freeze();}N<Image>("MobileQr").Source=bitmap;long size=new FileInfo(System.IO.Path.Combine(root,"PocketPad-Android.apk")).Length;N<TextBlock>("MobileVersion").Text="ANDROID 1.4  ·  "+(size/1024.0/1024).ToString("0.0")+" MB APK";}
             catch(Exception e){Toast("Mobile download: "+e.Message);}
         }
         private void StartGuide(){guideStep=0;N<Border>("WalkthroughCard").Visibility=Visibility.Visible;RenderGuide();}

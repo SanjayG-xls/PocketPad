@@ -4,12 +4,12 @@
 
 ### Your phone. Your controller. Your touchpad.
 
-A customizable gamepad, virtual touchpad and keyboard for your PC, all on your Android phone.
+A customizable gamepad for PC and Android games, with a virtual touchpad and keyboard for your PC.
 
 **Made by [Sanjay](https://github.com/SanjayG-xls).**
 
-[![Windows desktop](https://img.shields.io/badge/Windows-Desktop_2.2-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
-[![Android companion](https://img.shields.io/badge/Android-Companion_1.3-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
+[![Windows desktop](https://img.shields.io/badge/Windows-Desktop_2.3-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
+[![Android companion](https://img.shields.io/badge/Android-Companion_1.4-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
 [![Local play](https://img.shields.io/badge/Play-Over_your_local_network-8dc9b7?style=flat-square&labelColor=16181f)](#connect-your-way)
 
 **[Download for Windows](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Setup.exe)** · **[Get the Android app](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Android.apk)** · **[Portable edition](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Portable.zip)**
@@ -30,6 +30,8 @@ The PC app is a **native WPF application** with its own installer. The Android c
 
 | Feature | What you get |
 | --- | --- |
+| **Two Android phones** | One phone becomes a Bluetooth gamepad; the other runs a controller-compatible Android game. No PC needed. |
+| **App update notices** | Automatic checks and manual update buttons on Android and Windows, with a one-time migration path for older installs. |
 | **Two familiar layouts** | Xbox-style and PS5-style HUDs, with matching symbols, D-pads and stick placement. |
 | **Your own control surface** | A drag-and-drop library of buttons, joysticks, analog triggers, sliders, touchpad controls and HUD text. |
 | **Room for bigger phones** | Individually adjustable controls, a whole-layout size slider and a separate saved phone scale. |
@@ -70,6 +72,22 @@ Pair as usual, then tap **Mouse & keyboard** in the phone controller toolbar. An
 - Four fingers swipe left/right to switch virtual desktops, up for Task View, down for the desktop; tap for Quick Settings/Action Center.
 
 The phone must support the relevant number of simultaneous touches. These gestures send Windows mouse/keyboard shortcuts; they do not replace Windows Precision Touchpad hardware or its custom gesture settings. Pause, backgrounding, disconnect and the input watchdog release held mouse buttons. Keyboard text is sent to the focused PC app and is not saved by PocketPad. Windows may block input to apps running at a higher privilege level.
+
+## Two Android phones, one game
+
+Install **Android 1.4** on both phones. Open **Android-to-Android** and choose **Controller** on the first phone and **Game display** on the second. Enable the controller, make it discoverable, then pair from Bluetooth settings on the game phone. Open the controller HUD on the first phone and your game on the second.
+
+The game runs directly on the game phone, with its own display and sound. No PC or Wi-Fi is needed. The controller phone needs **Android 9+ and Bluetooth HID Device support**; the game must support external gamepads. The game phone includes an input tester and a game/app launcher. [Read the two-phone setup guide](docs/ANDROID_TO_ANDROID.md).
+
+![Standalone Android gamepad HUD](docs/images/android-controller.png)
+
+<sub>Shared HUD captured with a simulated native Bluetooth bridge. Physical two-phone pairing and gameplay still need device testing.</sub>
+
+## App updates
+
+Android **Settings → Check for updates now** and Windows **Preferences → App updates** check GitHub for a newer release. Automatic checks are on by default and can be disabled. Updates open an official download; normal installation confirmation is still required, and settings/layouts are preserved.
+
+**Already using PocketPad? Install this release once manually.** Older builds cannot acquire an update checker remotely. An older Android APK connected to an updated PC gets an in-HUD migration notice. After the one-time update, future releases can be detected inside the app. [Get the latest release](https://github.com/SanjayG-xls/PocketPad/releases/latest).
 
 ## Fine aim with your phone
 

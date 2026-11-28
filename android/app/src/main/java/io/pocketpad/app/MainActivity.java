@@ -3,6 +3,7 @@ package io.pocketpad.app;
 import android.Manifest;
 import android.app.*;
 import android.animation.*;
+import android.bluetooth.*;
 import android.content.*;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -23,7 +24,7 @@ import java.util.Locale;
 import java.util.concurrent.*;
 
 public final class MainActivity extends Activity implements SensorEventListener {
-    private static final int SCAN=42;
+    private static final int SCAN=42,BLUETOOTH=43;
     private int BG=0xff111216,TEXT=0xffededf2,MUTED=0xff8f98ae,ACCENT=0xffa7adff,PANEL=0xff191c23;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final ExecutorService network=Executors.newSingleThreadExecutor();
@@ -35,7 +36,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private Sensor motionSensor,gyroSensor;
     private String origin="", motionMode="off";
     private String practiceMotionBefore=null;
-    private boolean active=false, centered=false, connecting=false, desktopRequested=false;
+    private volatile boolean active=false;
+    private boolean centered=false, connecting=false, desktopRequested=false;
     private float centerRoll,centerPitch,currentRoll,currentPitch;
     private float yawRate,pitchRate;
     private long lastGyro=0;
@@ -43,10 +45,16 @@ public final class MainActivity extends Activity implements SensorEventListener 
     private TextView homeStatus;
     private ImageView homeMark;
     private AnimatorSet homeMotion;
+    private AndroidGamepad androidPad;
+    private AppUpdates updates;
+    private TextView androidStatus;
+    private String androidRole="",bluetoothAction="";
 
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);setTheme(R.style.AppTheme);
         prefs=getSharedPreferences("pocketpad",MODE_PRIVATE);
+        updates=new AppUpdates(this,prefs,()->active&&androidRole.isEmpty()&&browser==null);
+        if(Build.VERSION.SDK_INT>=28)androidPad=new AndroidGamepad(this,this::androidConnectionChanged);
         palette();
         sensors=(SensorManager)getSystemService(SENSOR_SERVICE);
         motionSensor=sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR);
@@ -75,12 +83,14 @@ public final class MainActivity extends Activity implements SensorEventListener 
 
     private void disposeBrowser(){
         if(browser==null)return;
+        if(androidPad!=null)androidPad.neutral();
         endPracticeMotion();
         browser.evaluateJavascript("window.dispatchEvent(new Event('pocketpad-pause'))",null);
         browser.removeJavascriptInterface("PocketPadNative");browser.stopLoading();browser.destroy();browser=null;
         sensors.unregisterListener(this);getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     private void showHome(){
+        androidRole="";androidStatus=null;if(androidPad!=null)androidPad.stop();
         stopHomeMotion();palette();root.setBackgroundColor(BG);
         disposeBrowser();origin="";connecting=false;setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         if(Build.VERSION.SDK_INT>=30){WindowInsetsController controller=getWindow().getInsetsController();if(controller!=null)controller.show(WindowInsets.Type.systemBars());}
@@ -92,9 +102,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
         TextView name=text("PocketPad",19,TEXT);name.setTypeface(Typeface.create("sans-serif-medium",0));header.addView(name,new LinearLayout.LayoutParams(0,-2,1));
         Button settings=button("Settings",false,this::showSettings);header.addView(settings);add(content,header,40,0);
         ImageView mark=new ImageView(this);homeMark=mark;mark.setImageResource(R.drawable.ic_mark);LinearLayout.LayoutParams iconLp=new LinearLayout.LayoutParams(dp(160),dp(160));iconLp.topMargin=dp(36);content.addView(mark,iconLp);
-        TextView title=text("Connect to your PC",27,TEXT);title.setGravity(Gravity.CENTER);title.setTypeface(Typeface.create("sans-serif-medium",0));add(content,title,-2,12);
-        TextView description=text("Open PocketPad on your PC. Connect both devices to the same network, then scan its QR code.",13,MUTED);description.setGravity(Gravity.CENTER);description.setLineSpacing(dp(4),1);add(content,description,-2,13);
-        add(content,button("Scan QR code",true,()->{desktopRequested=false;scan();}),54,30);
+        TextView title=text("Choose how you play",27,TEXT);title.setGravity(Gravity.CENTER);title.setTypeface(Typeface.create("sans-serif-medium",0));add(content,title,-2,12);
+        TextView description=text("Control a PC, or pair two Android phones and keep the game on its own screen.",13,MUTED);description.setGravity(Gravity.CENTER);description.setLineSpacing(dp(4),1);add(content,description,-2,13);
+        add(content,button("Android-to-Android",true,()->showAndroidRole("")),54,24);
+        add(content,button("Scan PC QR code",false,()->{desktopRequested=false;scan();}),54,12);
         String previous=prefs.getString("last_url","");
         if(!previous.isEmpty())add(content,button("Reconnect to "+Uri.parse(previous).getHost(),false,()->connect(previous)),52,12);
         add(content,button("Virtual mouse & keyboard",false,()->{
@@ -107,6 +118,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         homeStatus=text("Wi-Fi · USB tethering · Bluetooth PAN",11,MUTED);homeStatus.setGravity(Gravity.CENTER);homeStatus.setLineSpacing(dp(4),1);add(content,homeStatus,-2,20);
         TextView credit=text("Made by Sanjay",11,MUTED);credit.setGravity(Gravity.CENTER);add(content,credit,-2,16);
         root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+        updates.check(false);
         if(prefs.getBoolean("animations",true)){
             for(int i=0;i<content.getChildCount();i++){View child=content.getChildAt(i);child.setAlpha(0);child.setTranslationY(dp(24));child.animate().alpha(1).translationY(0).setStartDelay(i*38).setDuration(600).setInterpolator(new android.view.animation.OvershootInterpolator(.55f)).start();}
             animateHomeMark();
@@ -116,12 +128,70 @@ public final class MainActivity extends Activity implements SensorEventListener 
             main.postDelayed(()->{if(!isFinishing()&&active&&browser==null)new AlertDialog.Builder(this).setTitle("Get to know PocketPad").setMessage("Try pairing, resizing, two-finger touch and gyro in a short interactive guide. Practice never sends inputs to a PC game.").setPositiveButton("Start guide",(d,w)->openController("https://pocketpad.local/play?demo=1&tour=1",true)).setNegativeButton("Skip guide",(d,w)->prefs.edit().putBoolean("tourComplete",true).apply()).show();},prefs.getBoolean("animations",true)?650:0);
         }
     }
+    private void androidConnectionChanged(String state,String name,String message){
+        if(androidStatus!=null)androidStatus.setText(message);
+        if(browser!=null&&androidPad!=null)browser.evaluateJavascript("window.dispatchEvent(new CustomEvent('pocketpad-bluetooth',{detail:"+androidPad.status()+"}))",null);
+        if(state.equals("connected"))connectionHaptic("ready");
+    }
+    private void showAndroidRole(String role){
+        stopHomeMotion();disposeBrowser();androidRole=role;androidStatus=null;
+        if(!role.equals("controller")&&androidPad!=null)androidPad.stop();
+        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);root.removeAllViews();
+        ScrollView scroll=new ScrollView(this);LinearLayout page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(28),dp(24),dp(28),dp(24));scroll.addView(page);
+        add(page,button("Back to PocketPad",false,this::showHome),44,0);
+        add(page,text("Android-to-Android",27,TEXT),-2,24);
+        add(page,text("One phone controls. The other runs the game. No PC or internet needed during play.",13,MUTED),-2,12);
+        if(role.isEmpty()){
+            add(page,button("This phone is the Controller",true,()->showAndroidRole("controller")),58,28);
+            add(page,button("This phone is the Game display",false,()->showAndroidRole("display")),58,12);
+            add(page,text("Bluetooth connects the phones as a standard gamepad. The game must support external controllers. Touch-only games cannot be controlled by this mode.",12,MUTED),-2,22);
+        }else if(role.equals("controller")){
+            add(page,text("CONTROLLER PHONE",11,ACCENT),-2,24);
+            androidStatus=text(androidPad==null?"Bluetooth controller mode requires Android 9 or newer.":"Enable controller, make this phone discoverable, then pair from the game phone.",13,MUTED);add(page,androidStatus,-2,14);
+            add(page,button("1   Enable controller",true,()->bluetoothAction("enable")),52,24);
+            add(page,button("2   Make this phone discoverable",false,()->bluetoothAction("discover")),52,12);
+            add(page,button("3   Connect a paired game phone",false,()->bluetoothAction("connect")),52,12);
+            add(page,button("Open controller HUD",true,()->{if(androidPad==null||!androidPad.connected()){if(androidStatus!=null)androidStatus.setText("Pair and connect the game phone first. The status above will show Connected.");return;}openController("https://pocketpad.local/play?android=1",true);}),54,24);
+            add(page,text("Keep this phone in PocketPad while playing. On the other phone, open Bluetooth settings and pair with this phone's system Bluetooth name. Android asks you to approve pairing. Some manufacturers disable Bluetooth HID Device support.",12,MUTED),-2,20);
+        }else{
+            add(page,text("GAME / DISPLAY PHONE",11,ACCENT),-2,24);
+            add(page,text("1. On the other phone, enable Controller and make it discoverable.\n\n2. Pair with that phone in Bluetooth settings below.\n\n3. Test the controller, then launch a game that supports Bluetooth gamepads. Your game runs directly on this screen.",14,TEXT),-2,16);
+            add(page,button("Open Bluetooth settings",true,()->startActivity(new Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS))),52,24);
+            add(page,button("Test controller inputs",false,()->startActivity(new Intent(this,GamepadTestActivity.class))),52,12);
+            add(page,button("Choose game / app",false,this::chooseAndroidGame),52,12);
+            add(page,text("You can leave PocketPad on this phone once paired. Android delivers the controller input directly to the foreground game. No screen sharing or game video is sent between the phones.",12,MUTED),-2,20);
+        }
+        root.addView(scroll,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void bluetoothAction(String action){
+        bluetoothAction=action;
+        if(androidPad==null||!androidPad.supported()){if(androidStatus!=null)androidStatus.setText("Controller mode requires Android 9+ and Bluetooth HID Device support.");return;}
+        if(Build.VERSION.SDK_INT>=31&&(checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)!=PackageManager.PERMISSION_GRANTED||checkSelfPermission(Manifest.permission.BLUETOOTH_ADVERTISE)!=PackageManager.PERMISSION_GRANTED)){requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT,Manifest.permission.BLUETOOTH_ADVERTISE},BLUETOOTH);return;}
+        BluetoothManager manager=(BluetoothManager)getSystemService(BLUETOOTH_SERVICE);BluetoothAdapter adapter=manager.getAdapter();
+        if(!adapter.isEnabled()){startActivityForResult(new Intent(BluetoothAdapter.ACTION_REQUEST_ENABLE),44);return;}
+        androidPad.start();
+        if(action.equals("discover")){Intent discover=new Intent(BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE);discover.putExtra(BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION,180);startActivity(discover);}
+        else if(action.equals("connect")){
+            java.util.List<BluetoothDevice> devices=androidPad.paired();
+            if(devices.isEmpty()){androidStatus.setText("No paired devices yet. Pair from Bluetooth settings on the game phone first.");return;}
+            String[] labels=new String[devices.size()];for(int i=0;i<labels.length;i++)labels[i]=devices.get(i).getName()+"\n"+devices.get(i).getAddress();
+            new AlertDialog.Builder(this).setTitle("Choose the game phone").setItems(labels,(d,which)->androidPad.connect(devices.get(which))).setNegativeButton("Cancel",null).show();
+        }
+    }
+    private void chooseAndroidGame(){
+        Intent query=new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+        java.util.List<android.content.pm.ResolveInfo> found=getPackageManager().queryIntentActivities(query,0);
+        java.util.Collections.sort(found,(a,b)->a.loadLabel(getPackageManager()).toString().compareToIgnoreCase(b.loadLabel(getPackageManager()).toString()));
+        java.util.List<android.content.pm.ResolveInfo> apps=new java.util.ArrayList<>();for(android.content.pm.ResolveInfo app:found)if(!app.activityInfo.packageName.equals(getPackageName()))apps.add(app);
+        String[] labels=new String[apps.size()];for(int i=0;i<labels.length;i++)labels[i]=apps.get(i).loadLabel(getPackageManager()).toString();
+        new AlertDialog.Builder(this).setTitle("Open a controller-compatible game").setItems(labels,(d,which)->{android.content.pm.ActivityInfo app=apps.get(which).activityInfo;startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(new ComponentName(app.packageName,app.name)));}).setNegativeButton("Cancel",null).show();
+    }
     private void scan(){
         if(checkSelfPermission(Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.CAMERA},SCAN);return;}
         startActivityForResult(new Intent(this,ScanActivity.class),SCAN);
     }
-    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==SCAN){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)scan();else status("Camera access was declined. You can enter the pairing link instead.");}}
-    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==SCAN&&result==RESULT_OK&&data!=null)connect(data.getStringExtra("url"));}
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){super.onRequestPermissionsResult(code,permissions,results);if(code==SCAN){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)scan();else status("Camera access was declined. You can enter the pairing link instead.");}if(code==BLUETOOTH){boolean granted=results.length==2;for(int value:results)granted&=value==PackageManager.PERMISSION_GRANTED;if(granted)bluetoothAction(bluetoothAction);else if(androidStatus!=null)androidStatus.setText("Nearby devices permission was declined. PC mode is still available.");}}
+    @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==SCAN&&result==RESULT_OK&&data!=null)connect(data.getStringExtra("url"));if(request==44&&result==RESULT_OK)bluetoothAction(bluetoothAction);}
     private void manualEntry(){
         EditText field=new EditText(this);field.setTextColor(TEXT);field.setTextSize(13);field.setSingleLine(true);field.setInputType(android.text.InputType.TYPE_CLASS_TEXT|android.text.InputType.TYPE_TEXT_VARIATION_URI);field.setHint("http://192.168.1.5:8765/play?token=…");field.setHintTextColor(MUTED);field.setPadding(dp(18),dp(16),dp(18),dp(16));
         new AlertDialog.Builder(this).setTitle("Pairing link").setMessage("Copy the full phone link from PocketPad’s Connection screen.").setView(field).setNegativeButton("Cancel",null).setPositiveButton("Connect",(d,w)->connect(field.getText().toString())).show();
@@ -152,7 +222,7 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Uri address=Uri.parse(url);origin=address.getScheme()+"://"+address.getEncodedAuthority();
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);hideBars();
         browser=new WebView(this);browser.setBackgroundColor(BG);browser.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        WebSettings settings=browser.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMediaPlaybackRequiresUserGesture(true);settings.setSupportMultipleWindows(false);settings.setUserAgentString(settings.getUserAgentString()+" PocketPadAndroid/1.3");
+        WebSettings settings=browser.getSettings();settings.setJavaScriptEnabled(true);settings.setDomStorageEnabled(true);settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);settings.setMediaPlaybackRequiresUserGesture(true);settings.setSupportMultipleWindows(false);settings.setUserAgentString(settings.getUserAgentString()+" PocketPadAndroid/1.4");
         browser.addJavascriptInterface(new NativeBridge(),"PocketPadNative");
         browser.setWebChromeClient(new WebChromeClient());
         browser.setWebViewClient(new WebViewClient(){
@@ -221,6 +291,8 @@ public final class MainActivity extends Activity implements SensorEventListener 
         Switch motion=new Switch(this);motion.setText("Rich animations");motion.setTextColor(TEXT);motion.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));motion.setChecked(prefs.getBoolean("animations",true));motion.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("animations",on).apply();publishPreferences();});add(panel,motion,48,12);
         TextView hint=text("On by default. Switch off for instant screens with no animation.",11,MUTED);add(panel,hint,-2,4);
         Switch feedback=new Switch(this);feedback.setText("Touch and connection haptics");feedback.setTextColor(TEXT);feedback.setThumbTintList(android.content.res.ColorStateList.valueOf(ACCENT));feedback.setChecked(prefs.getBoolean("haptics",true));feedback.setOnCheckedChangeListener((v,on)->{prefs.edit().putBoolean("haptics",on).apply();publishPreferences();});add(panel,feedback,48,12);
+        Switch automatic=new Switch(this);automatic.setText("Check for app updates");automatic.setTextColor(TEXT);automatic.setChecked(prefs.getBoolean("checkUpdates",true));automatic.setOnCheckedChangeListener((v,on)->prefs.edit().putBoolean("checkUpdates",on).apply());add(panel,automatic,48,12);
+        add(panel,button("Check for updates now",false,()->updates.check(true)),48,8);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Settings").setView(panel).setPositiveButton("Done",null).setNeutralButton("Replay guide",(d,w)->openController("https://pocketpad.local/play?demo=1&tour=1",true)).create();
         dialog.setOnDismissListener(d->{if(browser==null)showHome();});dialog.show();dialog.getWindow().setBackgroundDrawable(box(BG,0xff353d52,16));
     }
@@ -259,6 +331,12 @@ public final class MainActivity extends Activity implements SensorEventListener 
     }
     @Override public void onAccuracyChanged(Sensor sensor,int accuracy){}
     private final class NativeBridge {
+        @JavascriptInterface public String bluetoothStatus(){return androidPad==null?"{}":androidPad.status();}
+        @JavascriptInterface public boolean bluetoothConnected(){return androidPad!=null&&androidPad.connected();}
+        @JavascriptInterface public void sendAndroidInput(String json){if(androidPad!=null&&active&&androidRole.equals("controller")&&json.length()<16384)androidPad.submit(json);}
+        @JavascriptInterface public String getAndroidLayouts(){return prefs.getString("androidLayouts","");}
+        @JavascriptInterface public void rememberLayouts(String json){if(json.length()<262144)try{JSONObject value=new JSONObject(json);if(value.getJSONArray("presets").length()==4)prefs.edit().putString("androidLayouts",json).apply();}catch(Exception ignored){}}
+        @JavascriptInterface public void checkForUpdates(){main.post(()->updates.check(true));}
         @JavascriptInterface public String getPreferences(){return experiencePreferences();}
         @JavascriptInterface public boolean tourCompleted(){return prefs.getBoolean("tourComplete",false);}
         @JavascriptInterface public void completeTour(){prefs.edit().putBoolean("tourComplete",true).apply();}
@@ -281,10 +359,10 @@ public final class MainActivity extends Activity implements SensorEventListener 
         }
         @JavascriptInterface public void showKeyboard(){main.post(()->{if(browser==null)return;browser.requestFocus();((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).showSoftInput(browser,InputMethodManager.SHOW_IMPLICIT);});}
         @JavascriptInterface public void hideKeyboard(){main.post(()->{if(browser!=null)((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(browser.getWindowToken(),0);});}
-        @JavascriptInterface public void home(){main.post(MainActivity.this::showHome);}
+        @JavascriptInterface public void home(){main.post(()->{if(androidRole.equals("controller"))showAndroidRole("controller");else showHome();});}
     }
-    @Override protected void onResume(){super.onResume();active=true;centered=false;if(browser!=null){browser.onResume();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);hideBars();registerMotion();}else animateHomeMark();}
-    @Override protected void onPause(){active=false;endPracticeMotion();stopHomeMotion();sensors.unregisterListener(this);if(browser!=null){browser.evaluateJavascript("window.dispatchEvent(new Event('pocketpad-pause'))",null);browser.onPause();}super.onPause();}
+    @Override protected void onResume(){super.onResume();active=true;if(androidPad!=null)androidPad.setForeground(true);centered=false;if(androidRole.equals("controller")&&androidPad!=null&&Build.VERSION.SDK_INT>=28){if(Build.VERSION.SDK_INT<31||checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)==PackageManager.PERMISSION_GRANTED)androidPad.start();}if(browser!=null){browser.onResume();getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);hideBars();registerMotion();}else{animateHomeMark();if(androidRole.isEmpty()&&updates!=null)updates.check(false);}}
+    @Override protected void onPause(){active=false;if(androidPad!=null)androidPad.setForeground(false);endPracticeMotion();stopHomeMotion();sensors.unregisterListener(this);if(browser!=null){browser.evaluateJavascript("window.dispatchEvent(new Event('pocketpad-pause'))",null);browser.onPause();}super.onPause();}
     @Override public void onBackPressed(){if(browser!=null){browser.evaluateJavascript("window.dispatchEvent(new Event('pocketpad-pause'))",null);new AlertDialog.Builder(this).setTitle("Leave controller?").setMessage("Controls are paused.").setNegativeButton("Stay",(d,w)->{}).setPositiveButton("Home",(d,w)->showHome()).show();}else super.onBackPressed();}
-    @Override protected void onDestroy(){disposeBrowser();network.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){disposeBrowser();if(androidPad!=null)androidPad.close();if(updates!=null)updates.close();network.shutdownNow();super.onDestroy();}
 }

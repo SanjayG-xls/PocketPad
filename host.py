@@ -295,7 +295,7 @@ class Host:
 
     def status(self):
         phones = [peer for peer in self.peers.values() if peer.get('role') == 'controller']
-        return {'type': 'status', 'version': '2.2', 'desktopApi': 1, 'driver': self.pad.device is not None, 'mock': self.pad.mock,
+        return {'type': 'status', 'version': '2.3', 'desktopApi': 1, 'driver': self.pad.device is not None, 'mock': self.pad.mock,
                 'output': self.pad.output, 'desktopInput': 1,
                 'inputMode': self.peers.get(self.owner, {}).get('inputMode', 'gamepad'),
                 'driverError': self.pad.error, 'connected': self.owner is not None,
@@ -517,6 +517,10 @@ class Host:
         app.router.add_get('/api/qr.png', self.qr_png)
         app.router.add_post('/api/desktop/action', self.desktop_action)
         app.router.add_post('/api/desktop/stop', self.desktop_stop)
+        async def client_release(request):
+            release = json.loads((ROOT / 'update.json').read_text(encoding='utf-8'))
+            return web.json_response(release['android'], headers={'Cache-Control': 'no-store'})
+        app.router.add_get('/api/client-release', client_release)
         async def android_page(request):
             return web.FileResponse(ROOT / 'web/android.html')
         async def apk_download(request):

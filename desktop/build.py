@@ -19,7 +19,7 @@ def compile(output,files,extra=()):
     subprocess.run(command,check=True)
 compile(BUILD/'AssetMaker.exe',['Branding.cs','AssetMaker.cs'])
 subprocess.run([str(BUILD/'AssetMaker.exe'),str(ROOT/'assets')],check=True)
-compile(PROJECT/'PocketPad.exe',['Models.cs','Engine.cs','Branding.cs','ControllerView.cs','Main.cs','Experience.cs'],
+compile(PROJECT/'PocketPad.exe',['Models.cs','Engine.cs','Branding.cs','ControllerView.cs','Main.cs','Experience.cs','Updates.cs'],
         ['/win32icon:'+str(ROOT/'assets/PocketPad.ico')])
 (PROJECT/'PocketPad.exe.config').write_text('<?xml version="1.0"?><configuration><startup><supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.8"/></startup><runtime><AppContextSwitchOverrides value="Switch.System.Windows.DoNotScaleForDpiChanges=false"/></runtime></configuration>',encoding='utf-8')
 print('Built native desktop:',PROJECT/'PocketPad.exe')

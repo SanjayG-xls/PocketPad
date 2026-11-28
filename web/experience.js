@@ -30,6 +30,17 @@ export function connectionState(state){
 }
 export function initializeExperience(){
   applyPreferences();
+  // Old APKs receive this migration notice when connecting to an updated PC.
+  const installed=/PocketPadAndroid\/(\d+(?:\.\d+)*)/.exec(navigator.userAgent)?.[1];
+  if(installed&&location.hostname!=='pocketpad.local')fetch('/api/client-release').then(r=>r.ok?r.json():null).then(release=>{
+    if(!release?.version||installed===release.version||bridge?.checkForUpdates)return;
+    const a=installed.split('.').map(Number),b=release.version.split('.').map(Number);
+    if(!b.some((n,i)=>n>(a[i]||0)&&b.slice(0,i).every((v,j)=>v===(a[j]||0))))return;
+    if(sessionStorage.getItem('pocketpad-update-notice')===release.version)return;
+    const notice=document.createElement('div');notice.className='companion-update';notice.setAttribute('role','status');
+    const message=document.createElement('span');message.textContent=`Android ${release.version} is available. On your PC, open Mobile app and scan the download QR with your phone camera to update. Future versions include update prompts.`;
+    const dismiss=document.createElement('button');dismiss.textContent='Got it';dismiss.onclick=()=>{sessionStorage.setItem('pocketpad-update-notice',release.version);notice.remove();};notice.append(message,dismiss);document.body.append(notice);
+  }).catch(()=>{});
   byId('appearanceChoice').onchange=()=>applyPreferences({appearance:byId('appearanceChoice').value},true);
   byId('richMotion').onchange=()=>applyPreferences({animations:byId('richMotion').checked},true);
   byId('experienceHaptics').onchange=()=>applyPreferences({haptics:byId('experienceHaptics').checked},true);
