@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="56" viewBox="0 0 210 56" role="img" aria-labelledby="title desc">
+  <title id="title">Portable edition</title>
+  <desc id="desc">Windows x64, ZIP download</desc>
+  <rect x=".5" y=".5" width="209" height="55" rx="9.5" fill="#1b1f2c" stroke="#5b6288"/>
+  <path d="M28 14v18m-6-6 6 6 6-6M20 34v8h16v-8" fill="none" stroke="#b6bcff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g font-family="Segoe UI,Arial,sans-serif"><text x="52" y="26" fill="#eeeefa" font-size="15" font-weight="700">Portable edition</text><text x="52" y="41" fill="#adb5d1" font-size="9" letter-spacing=".65">WINDOWS X64 · ZIP</text></g>
+</svg>

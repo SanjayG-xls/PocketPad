@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="252" height="56" viewBox="0 0 252 56" role="img" aria-labelledby="title desc">
+  <title id="title">Download PocketPad</title>
+  <desc id="desc">Windows x64 installer</desc>
+  <defs><linearGradient id="surface" x2="0" y2="1"><stop stop-color="#b6bcff"/><stop offset="1" stop-color="#a0a8f2"/></linearGradient></defs>
+  <rect x=".5" y=".5" width="251" height="55" rx="9.5" fill="url(#surface)" stroke="#c7ccff"/>
+  <path d="M29 14v18m-6-6 6 6 6-6M21 34v8h16v-8" fill="none" stroke="#171a2b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#171a2b" font-family="Segoe UI,Arial,sans-serif"><text x="54" y="26" font-size="15" font-weight="700">Download PocketPad</text><text x="54" y="41" font-size="9" letter-spacing=".65">WINDOWS X64 INSTALLER</text></g>
+</svg>

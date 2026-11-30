@@ -12,7 +12,13 @@ A customizable gamepad for PC and Android games, with a virtual touchpad and key
 [![Android companion](https://img.shields.io/badge/Android-Companion_1.4-a7adff?style=flat-square&labelColor=16181f)](https://github.com/SanjayG-xls/PocketPad/releases/latest)
 [![Local play](https://img.shields.io/badge/Play-Over_your_local_network-8dc9b7?style=flat-square&labelColor=16181f)](#connect-your-way)
 
-**[Download for Windows](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Setup.exe)** · **[Get the Android app](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Android.apk)** · **[Portable edition](https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Portable.zip)**
+<p align="center">
+  <a href="https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Setup.exe"><img src="docs/images/download-windows.svg" alt="Download PocketPad — Windows x64 installer" width="252" height="56"></a>
+  &nbsp;
+  <a href="https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Android.apk"><img src="docs/images/download-android.svg" alt="Get the Android app — Android 8+ APK" width="228" height="56"></a>
+  &nbsp;
+  <a href="https://github.com/SanjayG-xls/PocketPad/releases/latest/download/PocketPad-Portable.zip"><img src="docs/images/download-portable.svg" alt="Portable edition — Windows x64 ZIP" width="210" height="56"></a>
+</p>
 
 </div>
 
